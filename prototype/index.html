@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Receipt live demo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm product demo, shipped-app polish, the deck's own warmth.
+   IDEA: a real receipt — the order paused, checked line by line, then filed as evidence.
+   PICTURE: the working flow itself — chat, phone review sheet, merchant console.
+   COLOUR and TYPE: Receipt orange #C4410B on warm paper, ink near-black; Outfit like the deck mockups.
+   LAYOUT: stepper on top, one stage at a time, phone frame centred for the shopper. */
+:root{color-scheme:light dark;
+--bg:light-dark(#F7F4EF,#141110);--card:light-dark(#fff,#1F1B19);--ink:light-dark(#1C1917,#F3EEE9);
+--mute:light-dark(#6E6660,#A79E97);--line:light-dark(#E7E0D8,#36302C);--or:#C4410B;--or2:light-dark(#FBE5D9,#3A2418);
+--warn:light-dark(#FFF3C4,#3A3214);--warnink:light-dark(#7A5A00,#E9CF7A);--ok:light-dark(#1E7A48,#5CCB8C);--blue:#2F6FE4;--amber:#F2A516}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Outfit,system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;cursor:pointer;border-radius:12px;min-height:44px;padding:0 18px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+button:focus-visible,textarea:focus-visible{outline:3px solid var(--or);outline-offset:2px}
+button.pri{background:var(--or);border-color:var(--or);color:#fff;font-weight:600}
+button:disabled{opacity:.45;cursor:not-allowed}
+.mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:13px}
+header{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:14px max(4vw,16px);border-bottom:1px solid var(--line);background:var(--card);position:sticky;top:0;z-index:5}
+.logo{display:flex;align-items:center;gap:8px;font-weight:700;font-size:20px}
+.steps{display:flex;gap:6px;flex-wrap:wrap;flex:1}
+.steps button{border-radius:999px;min-height:38px;font-size:14px;color:var(--mute)}
+.steps button[aria-current=step]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.stage{display:none;padding:clamp(20px,3vw,44px) max(4vw,16px);max-width:1240px;margin:auto}.stage.on{display:block}
+h1{font-size:clamp(28px,4vw,42px);line-height:1.05;margin:0 0 6px;text-wrap:balance}
+.sub{color:var(--mute);margin:0 0 24px;max-width:62ch}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:32px;align-items:start}
+@media(max-width:860px){.two{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px}
+/* chat */
+.chat{padding:20px;display:flex;flex-direction:column;gap:14px;min-height:420px}
+.msg{max-width:88%;padding:12px 16px;border-radius:16px;line-height:1.45}
+.me{align-self:flex-end;background:var(--ink);color:var(--bg);border-bottom-right-radius:4px}
+.ai{align-self:flex-start;background:var(--bg);border:1px solid var(--line);border-bottom-left-radius:4px}
+.think{display:flex;align-items:center;gap:10px;color:var(--or);font-weight:600}
+.spark{width:22px;height:22px;animation:spin 2.4s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
+.think em{color:var(--mute);font-style:normal;font-weight:400}
+textarea{width:100%;font:16px/1.4 Outfit,sans-serif;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);resize:vertical}
+.composer{display:flex;gap:10px;align-items:flex-end;padding:14px;border-top:1px solid var(--line)}
+.note{font-size:14px;color:var(--mute)}
+.why{padding:22px}.why ol{padding-left:20px;margin:8px 0 0}.why li{margin:8px 0}
+/* phone */
+.phone{width:min(390px,100%);margin:auto;border-radius:38px;border:10px solid light-dark(#1C1917,#3A3430);background:var(--card);overflow:hidden;box-shadow:0 30px 60px -30px rgba(60,30,10,.45)}
+.ph{padding:18px 18px 20px;min-height:660px;display:flex;flex-direction:column}
+.ph h2{font-size:26px;line-height:1.1;margin:10px 0 4px}
+.who{display:flex;align-items:center;gap:10px;font-size:14px}
+.av{width:30px;height:30px;border-radius:50%;background:var(--ink);color:var(--bg);display:grid;place-items:center;font-weight:700;font-size:14px;flex:none}
+.held{margin-left:auto;font-size:12px;border:1px solid var(--line);border-radius:999px;padding:3px 9px;white-space:nowrap}
+.cart{border:1px solid var(--line);border-radius:16px;padding:14px;margin:14px 0}
+.ch{display:flex;justify-content:space-between;font-size:12px;color:var(--mute);border-bottom:1px dashed var(--line);padding-bottom:8px;margin-bottom:10px;font-weight:600}
+.prod{display:flex;gap:12px;align-items:center;margin-bottom:6px}
+.shoe{width:54px;height:54px;border-radius:12px;background:var(--bg);display:grid;place-items:center;flex:none}
+.row{display:grid;grid-template-columns:76px minmax(0,1fr) 30px;align-items:center;gap:8px;padding:9px 0;border-top:1px solid var(--line);font-size:15px}
+.row span:first-child{color:var(--mute);font-size:13px}
+.row.bad{background:light-dark(#FDECEA,#3A1D1A);margin:0 -14px;padding:9px 14px}
+.chk{width:26px;height:26px;min-height:0;padding:0;border-radius:7px;border:2px solid var(--or);background:transparent;display:grid;place-items:center}
+.chk[aria-pressed=true]{background:var(--or)}
+.chk svg{opacity:0}.chk[aria-pressed=true] svg{opacity:1}
+.flag{background:var(--warn);color:var(--warnink);border-radius:10px;padding:8px 10px;font-size:13px;margin:4px 0 6px}
+.was{text-decoration:line-through;color:var(--mute);font-size:13px;margin-right:6px}
+.tot{display:flex;justify-content:space-between;font-weight:700;padding-top:10px;border-top:1px solid var(--line)}
+.actions{margin-top:auto;display:grid;gap:10px}
+.fine{font-size:12px;color:var(--mute);text-align:center}
+.ring{width:150px;height:150px;margin:18px auto 6px;position:relative}
+.ring svg{position:absolute;inset:0}
+.scan{color:var(--or);text-align:center;font-weight:600;min-height:24px}
+.pill{display:inline-block;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:2px 8px;font-size:13px;margin:3px 4px 0 0}
+.done{text-align:center;padding-top:40px}
+.tick{width:84px;height:84px;border-radius:50%;background:var(--ok);display:grid;place-items:center;margin:0 auto 16px}
+/* dashboard */
+.dash{display:grid;grid-template-columns:200px minmax(0,1fr);gap:0;overflow:hidden}
+@media(max-width:860px){.dash{grid-template-columns:minmax(0,1fr)}.side{display:none}}
+.side{border-right:1px solid var(--line);padding:18px 12px;font-size:15px}
+.side div{padding:9px 12px;border-radius:10px;color:var(--mute)}.side .cur{background:var(--or2);color:var(--or);font-weight:600}
+.main{padding:20px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:14px 0}
+.kpi{padding:14px}.kpi b{display:block;font-size:clamp(24px,3vw,30px);line-height:1.1}.kpi small{color:var(--mute);font-size:13px}
+.grid2{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:12px}
+@media(max-width:1000px){.grid2{grid-template-columns:minmax(0,1fr)}}
+.fig{position:relative;min-height:230px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--mute)}.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px}
+.bar{height:8px;border-radius:4px;background:var(--line);overflow:hidden;margin:6px 0 12px}.bar div{height:100%;background:var(--or)}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{text-align:left;color:var(--mute);font-weight:500;padding:8px;border-bottom:1px solid var(--line)}
+td{padding:10px 8px;border-bottom:1px solid var(--line)}
+tr.new td{background:var(--or2)}tr.click{cursor:pointer}tr.click:hover td{background:var(--or2)}
+.st{border-radius:999px;padding:2px 10px;font-size:12px;font-weight:600;white-space:nowrap}
+.s-ok{background:light-dark(#DDF3E6,#173826);color:var(--ok)}.s-mm{background:var(--warn);color:var(--warnink)}.s-dec{background:light-dark(#E3ECFD,#16243F);color:var(--blue)}
+.evi{padding:22px;margin-top:16px;display:none}.evi.on{display:block}
+.evi h3{margin:0 0 4px;font-size:22px}
+.kv{display:grid;grid-template-columns:170px minmax(0,1fr);border-top:1px solid var(--line)}
+.kv>div{padding:10px 8px;border-bottom:1px solid var(--line)}.kv>div:nth-child(odd){color:var(--mute)}
+@media(max-width:600px){.kv{grid-template-columns:minmax(0,1fr)}.kv>div:nth-child(odd){padding-bottom:0;border:0}}
+.tl{list-style:none;padding:0;margin:10px 0}.tl li{padding:6px 0 6px 22px;position:relative;font-size:15px}
+.tl li::before{content:"";position:absolute;left:4px;top:13px;width:9px;height:9px;border-radius:50%;background:var(--or)}
+.disp{margin-top:14px;padding:14px;border-radius:14px;border:1px dashed var(--or);display:none}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:12px;opacity:0;transition:.2s;pointer-events:none}
+.toast.on{opacity:1}
+.scroll{overflow-x:auto}
+@media(prefers-reduced-motion:reduce){.spark{animation:none}*{transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo"><svg width="26" height="30" viewBox="0 0 26 30" aria-hidden="true"><path d="M3 4a3 3 0 0 1 3-3h14a3 3 0 0 1 3 3v21l-3.3-2.6-3.3 2.6-3.4-2.6-3.3 2.6L6.3 22.4 3 25z" fill="none" stroke="#C4410B" stroke-width="2.6" stroke-linejoin="round"/><text x="13" y="17" text-anchor="middle" font-size="12" font-weight="800" fill="#C4410B" font-family="Outfit,sans-serif">R</text></svg>Receipt</div>
+  <nav class="steps" aria-label="Demo steps">
+    <button data-go="1">1 · Shopper asks Muse</button>
+    <button data-go="2">2 · Shopper reviews in Receipt</button>
+    <button data-go="3">3 · Merchant keeps the record</button>
+  </nav>
+  <button id="reset">Reset demo</button>
+</header>
+
+<section class="stage" id="s1">
+  <h1>An AI agent shops. Receipt pauses checkout.</h1>
+  <p class="sub">Alex asks the Muse agent to buy hiking boots. Ridgeline Outfitters runs Receipt, so when Muse reaches checkout, the order waits for Alex to approve the exact cart.</p>
+  <div class="two">
+    <div class="card">
+      <div class="chat" id="chat"></div>
+      <div class="composer">
+        <textarea id="ask" rows="2" aria-label="Message to Muse">I'm hiking the Dolomites next month. Get me Merrell Moab 3s, men's US 10 wide, in walnut.</textarea>
+        <button class="pri" id="send">Send</button>
+      </div>
+    </div>
+    <div class="card why">
+      <b>What to point out</b>
+      <ol>
+        <li>Muse talks like it got everything right. The chat summary is the agent's version of events.</li>
+        <li>Muse actually put a <b>women's US 12</b> in the cart, the same kind of mistake from the opening slide.</li>
+        <li>Receipt shows the shopper the <b>merchant's real cart</b>, not the agent's summary.</li>
+      </ol>
+      <p class="note">Sample data. Muse, Ridgeline Outfitters and Alex M. are demo stand-ins.</p>
+    </div>
+  </div>
+</section>
+
+<section class="stage" id="s2">
+  <div class="two">
+    <div>
+      <h1>The shopper checks the real cart</h1>
+      <p class="sub" id="s2sub">Tap each detail to confirm it. Approval stays locked until every line is checked, so a wrong size can't slip through on a quick "yes".</p>
+      <div class="card why" id="s2why">
+        <b>What's happening</b>
+        <ol id="s2list">
+          <li>Receipt reads the cart straight from Ridgeline's checkout (cart v1).</li>
+          <li>The size line is wrong. Tap <b>Something's wrong. Tell Muse</b>.</li>
+        </ol>
+      </div>
+    </div>
+    <div class="phone"><div class="ph" id="phone"></div></div>
+  </div>
+</section>
+
+<section class="stage" id="s3">
+  <h1>Ridgeline gets a record it can use in a dispute</h1>
+  <p class="sub">The approval, the exact cart version and the device check are saved with the merchant's order ID. Click the new order to open its evidence.</p>
+  <div class="card dash">
+    <aside class="side"><div class="cur">Overview</div><div>Agent orders</div><div>Confirmations</div><div>Disputes</div><div>Agents</div><div>Integrations</div><div>Settings</div></aside>
+    <div class="main">
+      <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center">
+        <div><b style="font-size:22px">Overview</b> <span class="note">· Ridgeline Outfitters · last 30 days · sample data</span></div>
+      </div>
+      <div class="kpis" id="kpis"></div>
+      <div class="grid2">
+        <div class="card" style="padding:16px"><b>Agent traffic</b><div class="legend" style="margin:4px 0 6px"><span><i style="background:var(--or)"></i>Confirmed</span><span><i style="background:var(--blue)"></i>Declined</span><span><i style="background:var(--amber)"></i>Expired</span></div><div class="fig"><svg id="chart" role="img" aria-label="Agent orders per day"></svg></div></div>
+        <div class="card" style="padding:16px"><b>Agents sending orders</b><div id="agents" style="margin-top:10px"></div></div>
+      </div>
+      <div class="card scroll" style="margin-top:12px;padding:8px 8px 0">
+        <table><thead><tr><th>Time</th><th>Order</th><th>Agent</th><th>Item</th><th style="text-align:right">Amount</th><th>Status</th></tr></thead><tbody id="orders"></tbody></table>
+      </div>
+      <div class="card evi" id="evi"></div>
+    </div>
+  </div>
+</section>
+
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const SPARK='<svg class="spark" viewBox="0 0 24 24"><g stroke="#E0763F" stroke-width="2.6" stroke-linecap="round">'+[0,30,60,90,120,150].map(a=>`<line x1="12" y1="2" x2="12" y2="22" transform="rotate(${a} 12 12)"/>`).join('')+'</g></svg>';
+const SHOE='<svg width="42" height="26" viewBox="0 0 42 26"><path d="M3 18c0-6 4-11 9-11l6 3 9 1c6 1 12 4 12 9v2H3z" fill="#7A6450"/><path d="M3 20h36v3H3z" fill="#2B2420"/><path d="M14 9l3 6M18 10l2 5M22 11l1 4" stroke="#E9DCCB" stroke-width="1.4"/></svg>';
+const CHECK='<svg width="14" height="14" viewBox="0 0 14 14"><path d="M2 7l3.2 3.2L12 3.5" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const now=()=>new Date();
+const hm=d=>d.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});
+const money=n=>'$'+n.toFixed(2);
+const TAX=10.50;
+let S;
+function fresh(){S={step:1,v:1,checked:{},log:[],orderId:'RDG-'+(48210+Math.floor(Math.random()*700)),hash:'',auth:null,authAt:null,flagged:false};}
+fresh();
+const carts={
+ 1:{item:'Merrell Moab 3',line:"Women's hiking shoe",colour:'Walnut',size:"Women's US 12",qty:'1 pair',price:119.95,addedAt:null,bad:'size'},
+ 2:{item:'Merrell Moab 3',line:"Men's hiking shoe",colour:'Walnut',size:'US 10 · Wide (2E)',qty:'1 pair',price:119.95,was:109.95,prevSize:"Women's US 12"}
+};
+function log(t){S.log.push({t:now(),text:t});}
+function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');setTimeout(()=>e.classList.remove('on'),2200);}
+function go(n){S.step=n;document.querySelectorAll('.stage').forEach((s,i)=>s.classList.toggle('on',i+1===n));
+ document.querySelectorAll('[data-go]').forEach(b=>{if(+b.dataset.go===n)b.setAttribute('aria-current','step');else b.removeAttribute('aria-current')});
+ if(n===2)renderPhone();if(n===3)renderDash();window.scrollTo({top:0});}
+document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>go(+b.dataset.go));
+$('#reset').onclick=()=>{fresh();$('#chat').innerHTML='';$('#send').disabled=false;$('#evi').classList.remove('on');resetS2();go(1);toast('Demo reset');};
+
+/* ---------- Stage 1: chat ---------- */
+function bubble(cls,html){const d=document.createElement('div');d.className='msg '+cls;d.innerHTML=html;$('#chat').append(d);return d;}
+function thinking(word,ms){return new Promise(r=>{const d=bubble('ai','<div class="think">'+SPARK+esc(word)+' <em id="tm">0s</em></div>');let s=0;const iv=setInterval(()=>{s++;const t=d.querySelector('em');if(t)t.textContent=s+'s'},1000);setTimeout(()=>{clearInterval(iv);d.remove();r()},ms)});}
+$('#send').onclick=async()=>{
+ const q=$('#ask').value.trim();if(!q)return;$('#send').disabled=true;
+ bubble('me',esc(q));log('Alex asked Muse: “'+q+'”');
+ await thinking('Topsy-turvying',2400);
+ carts[1].addedAt=now();log('Muse added Merrell Moab 3 to the cart at Ridgeline (cart v1, $109.95)');
+ bubble('ai','Found them: <b>Merrell Moab 3 in walnut</b> at Ridgeline Outfitters for $109.95. Added to cart and heading to checkout.');
+ await thinking('Checking out',1800);
+ log('Ridgeline paused checkout and sent a Receipt review link');
+ const d=bubble('ai','Ridgeline uses <b>Receipt</b>, so checkout is paused until you approve. I sent a review link to your phone.<div style="margin-top:10px"><button class="pri" id="open">Open the Receipt link</button></div>');
+ d.querySelector('#open').onclick=()=>go(2);
+};
+
+/* ---------- Stage 2: phone ---------- */
+let phoneMode='review';
+function resetS2(){phoneMode='review';$('#s2list').innerHTML='<li>Receipt reads the cart straight from Ridgeline\'s checkout (cart v1).</li><li>The size line is wrong. Tap <b>Something\'s wrong. Tell Muse</b>.</li>';}
+function rows(c){
+ const r=[['Colour','<span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#7A6450;margin-right:6px"></span>'+c.colour,'colour'],
+  ['Size',(c.prevSize?'<span class="was">'+esc(c.prevSize)+'</span>':'')+'<b>'+esc(c.size)+'</b>','size'],
+  ['Quantity',c.qty,'qty'],['Price',(c.was?'<span class="was">'+money(c.was)+'</span>':'')+money(c.price),'price']];
+ return r.map(([k,v,id])=>`<div class="row ${S.v===1&&c.bad===id?'bad':''}"><span>${k}</span><span>${v}</span><button class="chk" data-k="${id}" aria-pressed="${!!S.checked[id]}" aria-label="Confirm ${k}">${CHECK}</button></div>`+(id==='price'&&c.was?`<div class="flag">Price went up $${(c.price-c.was).toFixed(2)} since Muse added it to the cart at ${hm(carts[1].addedAt||now())}.</div>`:'')).join('');
+}
+function renderPhone(){
+ const p=$('#phone');
+ if(!carts[1].addedAt){p.innerHTML='<div class="done"><p class="note">No order waiting yet.</p><button class="pri" onclick="">Start in step 1</button></div>';p.querySelector('button').onclick=()=>go(1);return;}
+ if(phoneMode==='auth')return renderAuth();
+ if(phoneMode==='done')return renderDone();
+ if(phoneMode==='tell')return renderTell();
+ const c=carts[S.v],tot=c.price+TAX,all=['colour','size','qty','price'].every(k=>S.checked[k]);
+ p.innerHTML=`<div class="who"><div class="av">M</div><div><b>Muse wants to buy</b><br><span class="note">from Ridgeline Outfitters</span></div><span class="held">Price held <span id="hold">09:59</span></span></div>
+ <h2>Is this what you want?</h2><div class="note">Tap each detail to confirm it, then approve with Face ID. Nothing is charged until you do.</div>
+ <div class="cart"><div class="ch"><span>MUSE'S CART · v${S.v}</span><span>Updated ${hm(now())}</span></div>
+ <div class="prod"><div class="shoe">${SHOE}</div><div><b>${c.item}</b><br><span class="note">${c.line}</span></div></div>${rows(c)}
+ <div class="row"><span>Delivery</span><span>Thu, Dec 10 · Free</span><span></span></div>
+ <div class="tot"><span>Total with tax</span><span>${money(tot)}</span></div></div>
+ <div class="actions"><button class="pri" id="ok" ${all&&S.v===2?'':'disabled'}>Confirm ${money(tot)} with Face ID</button>
+ <button id="wrong">Something's wrong. Tell Muse</button>
+ <div class="fine">${S.v===1?'The size doesn\'t match what you asked for.':all?'All details confirmed.':'Confirm every line to unlock approval.'}</div></div>`;
+ p.querySelectorAll('.chk').forEach(b=>b.onclick=()=>{
+  if(S.v===1&&b.dataset.k==='size'){toast('That size isn\'t what you asked for. Tell Muse.');return;}
+  S.checked[b.dataset.k]=!S.checked[b.dataset.k];renderPhone();});
+ $('#ok').onclick=()=>{phoneMode='auth';renderPhone();};
+ $('#wrong').onclick=()=>{phoneMode='tell';renderPhone();};
+ tick();
+}
+let holdT;function tick(){clearInterval(holdT);let s=599;holdT=setInterval(()=>{s--;const e=$('#hold');if(!e||s<0)return clearInterval(holdT);e.textContent=String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')},1000);}
+function renderTell(){
+ $('#phone').innerHTML=`<div class="who"><div class="av">M</div><b>Tell Muse what to fix</b></div>
+ <h2>What's wrong?</h2><textarea id="fix" rows="4">Wrong shoe. I need men's, US 10 wide, not women's 12.</textarea>
+ <div class="actions" style="margin-top:16px"><button class="pri" id="sendfix">Send to Muse</button><button id="back">Back to cart</button>
+ <div class="fine">Ridgeline doesn't charge anything while Muse fixes the cart.</div></div>`;
+ $('#back').onclick=()=>{phoneMode='review';renderPhone();};
+ $('#sendfix').onclick=async()=>{
+  const t=$('#fix').value.trim();S.flagged=true;log('Alex flagged cart v1: “'+t+'”');
+  $('#phone').innerHTML='<div class="done"><div class="think" style="justify-content:center">'+SPARK+'Muse is updating the cart</div><p class="note">Receipt will show the new version.</p></div>';
+  await new Promise(r=>setTimeout(r,2200));
+  S.v=2;S.checked={};log('Muse replaced the item: Women\'s US 12 → Men\'s US 10 Wide (cart v2)');
+  log('Ridgeline price changed $109.95 → $119.95; Receipt showed the change');
+  $('#s2list').innerHTML+='<li>Muse fixed the size (cart v2). Ridgeline\'s price also went up $10, and Receipt flags it.</li><li>Confirm all four lines, then approve with the device\'s own Face ID / Touch ID.</li>';
+  phoneMode='review';renderPhone();
+ };
+}
+async function sha(obj){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(obj)));return new Uint8Array(b);}
+const hex=u=>[...u].map(x=>x.toString(16).padStart(2,'0')).join('');
+const b64=u=>btoa(String.fromCharCode(...new Uint8Array(u))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+async function realAuth(challenge){
+ if(!window.PublicKeyCredential||!navigator.credentials)throw new Error('WebAuthn not available in this browser');
+ if(PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable&&!(await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()))throw new Error('No Face ID / Touch ID on this device');
+ let id=null;try{id=localStorage.getItem('receiptDemoCred')}catch(e){}
+ if(id){
+  const a=await navigator.credentials.get({publicKey:{challenge,timeout:60000,userVerification:'required',allowCredentials:[{type:'public-key',id:Uint8Array.from(atob(id.replace(/-/g,'+').replace(/_/g,'/')+'=='.slice(0,(4-id.length%4)%4)),c=>c.charCodeAt(0))}]}});
+  return {id:a.id,kind:'Device passkey (Face ID / Touch ID)',sig:b64(a.response.signature).slice(0,22)};
+ }
+ const c=await navigator.credentials.create({publicKey:{challenge,rp:{name:'Receipt demo'},user:{id:crypto.getRandomValues(new Uint8Array(16)),name:'alex.m@demo',displayName:'Alex M. (Receipt demo)'},
+  pubKeyCredParams:[{type:'public-key',alg:-7},{type:'public-key',alg:-257}],authenticatorSelection:{authenticatorAttachment:'platform',userVerification:'required',residentKey:'discouraged'},attestation:'none',timeout:60000}});
+ try{localStorage.setItem('receiptDemoCred',b64(c.rawId))}catch(e){}
+ return {id:c.id,kind:'Device passkey (Face ID / Touch ID)',sig:b64(c.response.clientDataJSON).slice(0,22)};
+}
+async function renderAuth(){
+ const c=carts[2],tot=c.price+TAX;
+ const cartRec={order:S.orderId,version:2,item:c.item,colour:c.colour,size:c.size,qty:c.qty,price:c.price,tax:TAX,total:+tot.toFixed(2),terms:'Free delivery Thu Dec 10; 30-day returns'};
+ const h=await sha(cartRec);S.hash=hex(h);S.cartRec=cartRec;
+ $('#phone').innerHTML=`<h2 style="text-align:center">Confirm it's you</h2><div class="note" style="text-align:center">Approve this exact cart with your device.</div>
+ <div class="ring"><svg viewBox="0 0 150 150"><circle cx="75" cy="75" r="68" fill="none" stroke="var(--line)" stroke-width="6"/><circle id="arc" cx="75" cy="75" r="68" fill="none" stroke="#E0763F" stroke-width="6" stroke-linecap="round" stroke-dasharray="427" stroke-dashoffset="300" transform="rotate(-90 75 75)"><animate attributeName="stroke-dashoffset" values="420;60;420" dur="2.4s" repeatCount="indefinite"/></circle><circle cx="75" cy="75" r="52" fill="var(--or2)"/><g fill="none" stroke="#C4410B" stroke-width="4" stroke-linecap="round"><path d="M55 64v-6a6 6 0 0 1 6-6h6M83 52h6a6 6 0 0 1 6 6v6M95 86v6a6 6 0 0 1-6 6h-6M67 98h-6a6 6 0 0 1-6-6v-6M66 68v4M84 68v4M75 70v10h-3M68 86c4 4 10 4 14 0"/></g></svg></div>
+ <div class="scan" id="scan">Waiting for your device…</div>
+ <div class="cart"><div class="ch"><span>YOU'RE APPROVING</span><span>${money(tot)}</span></div><b>${c.item}</b><div>${['Walnut','US 10 Wide','1 pair','Arrives Dec 10'].map(x=>'<span class="pill">'+x+'</span>').join('')}</div>
+ <div class="note" style="margin-top:8px">To Ridgeline Outfitters · bought by Muse for Alex M.</div><div class="mono" style="margin-top:6px;color:var(--mute)">cart v2 · sha256 ${S.hash.slice(0,16)}…</div></div>
+ <div class="fine">Your face never leaves this device. Receipt only gets a signed "approved", tied to this cart's fingerprint.</div>
+ <div class="actions" style="margin-top:12px;grid-template-columns:1fr 1fr"><button id="pass">Use passcode</button><button id="cancel">Cancel</button></div>`;
+ $('#cancel').onclick=()=>{phoneMode='review';renderPhone();};
+ $('#pass').onclick=()=>simulated('Device passcode (simulated in this demo)');
+ try{const r=await realAuth(h);finish(r);}
+ catch(e){const s=$('#scan');if(!s)return;s.innerHTML='Device check unavailable here: '+esc(e.message||e.name)+'.<br><span class="note">Open the demo in its own browser tab for real Face ID / Touch ID, or use the passcode fallback.</span>';
+  const a=$('#arc');if(a)a.querySelector('animate')?.remove();}
+}
+function simulated(kind){$('#scan').textContent='Checking passcode…';setTimeout(()=>finish({id:'demo-'+Math.random().toString(36).slice(2,10),kind,sig:'simulated'}),1200);}
+function finish(r){S.auth=r;S.authAt=now();log('Alex approved $'+(carts[2].price+TAX).toFixed(2)+' via '+r.kind);log('Receipt saved record rcpt_'+S.hash.slice(0,12)+' with Ridgeline order '+S.orderId);phoneMode='done';renderPhone();}
+function renderDone(){
+ $('#phone').innerHTML=`<div class="done"><div class="tick">${CHECK.replace('14" height="14','40" height="40')}</div><h2>Approved</h2><p class="note">Muse is placing your order with Ridgeline.</p>
+ <div class="cart" style="text-align:left"><div class="kv" style="grid-template-columns:110px minmax(0,1fr)"><div>Record</div><div class="mono">rcpt_${S.hash.slice(0,12)}</div><div>Method</div><div>${esc(S.auth.kind)}</div><div>Time</div><div>${hm(S.authAt)}</div></div></div>
+ <button class="pri" id="tomer" style="width:100%">See what Ridgeline sees →</button></div>`;
+ $('#tomer').onclick=()=>go(3);
+ $('#s2list').innerHTML+='<li>Approved. The signed result is tied to cart v2\'s fingerprint, so it can\'t be reused for a different cart.</li>';
+}
+
+/* ---------- Stage 3: dashboard ---------- */
+let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+const raw=[...Array(30)].map((_,i)=>{const b=26+i*.95+rnd()*8;return{c:b,d:b*.06+rnd()*2,e:b*.035+rnd()*2}});
+/* scale to the deck's November totals: 1,208 confirmed, 83 declined, 47 expired */
+const days=raw.map(x=>({...x}));[['c',1208],['d',83],['e',47]].forEach(([k,t])=>{const s=raw.reduce((a,x)=>a+x[k],0);let acc=0;days.forEach((x,i)=>{x[k]=i<29?Math.round(raw[i][k]/s*t):0;acc+=x[k]});days[29][k]=t-acc;});
+const ago=m=>hm(new Date(Date.now()-m*60000));
+function renderDash(){
+ const has=!!S.auth;const T=days.reduce((a,x)=>({c:a.c+x.c,d:a.d+x.d,e:a.e+x.e}),{c:0,d:0,e:0});
+ const tot=T.c+T.d+T.e+(has?1:0),conf=T.c+(has?1:0);
+ const k=[['Agent orders',tot.toLocaleString(),'▲ 18% vs October'],['Confirmed by customers',(conf/tot*100).toFixed(1)+'%',conf.toLocaleString()+' approved with Face ID or passcode'],['Mismatches caught',(76+(S.flagged?1:0)).toLocaleString(),'Wrong size, colour, quantity or price, stopped before charging'],['Median time to confirm','41s','From checkout pause to approval'],['Disputes with a record','4 of 4','All had signed approval on file']];
+ $('#kpis').innerHTML=k.map(([a,b,c])=>`<div class="card kpi"><small>${a}</small><b>${b}</b><small>${c}</small></div>`).join('');
+ const ag=[['Muse',615+(has?1:0),96],['ShopPilot',375,93],['Cartly',227,81],['Other agents',121,90]];
+ $('#agents').innerHTML=ag.map(([n,c,p])=>`<div style="display:flex;justify-content:space-between"><span>${n}${n==='Cartly'?' <span class="st s-mm">Needs review</span>':''}</span><b>${c}</b></div><div class="bar"><div style="width:${p}%"></div></div><div class="note" style="margin:-8px 0 10px">${p}% confirmed</div>`).join('');
+ const rowsData=[];
+ if(has)rowsData.push({t:hm(S.authAt),o:S.orderId,a:'Muse',i:"Merrell Moab 3 · Men's US 10 W",amt:carts[2].price+TAX,st:'Confirmed',cls:'s-ok',me:true});
+ if(S.flagged)rowsData.push({t:hm(S.log.find(l=>l.text.startsWith('Alex flagged')).t),o:S.orderId+' (v1)',a:'Muse',i:"Merrell Moab 3 · Women's US 12",amt:109.95+TAX,st:'Mismatch caught',cls:'s-mm'});
+ rowsData.push({t:ago(14),o:'RDG-48177',a:'ShopPilot',i:'Rain shell · M',amt:189.00,st:'Confirmed',cls:'s-ok'},{t:ago(35),o:'RDG-48172',a:'Cartly',i:'Trail runner · 9 ×3',amt:419.85,st:'Declined',cls:'s-dec'},{t:ago(61),o:'RDG-48160',a:'Muse',i:'Day pack 24L',amt:94.50,st:'Confirmed',cls:'s-ok'});
+ $('#orders').innerHTML=rowsData.map(r=>`<tr class="${r.me?'new click':''}" ${r.me?'tabindex="0"':''}><td>${r.t}</td><td class="mono">${esc(r.o)}</td><td>${r.a}</td><td>${esc(r.i)}</td><td style="text-align:right;white-space:nowrap">${money(r.amt)}</td><td><span class="st ${r.cls}">${r.st}</span>${r.me?' <span class="note">· open evidence</span>':''}</td></tr>`).join('');
+ const nr=$('#orders tr.new');if(nr){nr.onclick=evidence;nr.onkeydown=e=>{if(e.key==='Enter')evidence()};}
+ if(!has)$('#orders').insertAdjacentHTML('afterbegin','<tr><td colspan="6" class="note">Finish step 2 to see Alex\'s order appear here.</td></tr>');
+ draw();
+}
+const chart=$('#chart');
+function draw(){const W=chart.clientWidth,H=chart.clientHeight;if(!W)return;const pl=28,pb=20,max=60,bw=(W-pl)/30;
+ let s='';[0,20,40,60].forEach(v=>{const y=H-pb-(v/max)*(H-pb-6);s+=`<line x1="${pl}" x2="${W}" y1="${y}" y2="${y}" stroke="var(--line)"/><text x="${pl-6}" y="${y+4}" font-size="11" text-anchor="end" fill="var(--mute)">${v}</text>`});
+ days.forEach((d,i)=>{let y=H-pb;const x=pl+i*bw+bw*.15,w=bw*.7;[[d.c+(i===29&&S.auth?1:0),'var(--or)'],[d.d,'var(--blue)'],[d.e,'var(--amber)']].forEach(([v,c])=>{const h=v/max*(H-pb-6);y-=h;s+=`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${c}" rx="1.5"/>`});
+  if(W>520&&i%7===0)s+=`<text x="${x+w/2}" y="${H-4}" font-size="11" text-anchor="middle" fill="var(--mute)">Nov ${i+1}</text>`});
+ chart.innerHTML=s;}
+const ro=new ResizeObserver(draw);ro.observe(chart);
+function evidence(){
+ const c=carts[2],e=$('#evi');e.classList.add('on');
+ const rec={record:'rcpt_'+S.hash.slice(0,12),merchant_order:S.orderId,agent:'Muse',customer:'Alex M.',cart:S.cartRec,cart_sha256:S.hash,approval:{method:S.auth.kind,credential:S.auth.id,signature_prefix:S.auth.sig,at:S.authAt.toISOString()},events:S.log.map(l=>({at:l.t.toISOString(),event:l.text}))};
+ e.innerHTML=`<div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><div><h3>Approval record</h3><div class="mono" style="color:var(--mute)">rcpt_${S.hash.slice(0,12)} · ${esc(S.orderId)}</div></div>
+ <div style="display:flex;gap:8px;flex-wrap:wrap"><button id="cp">Copy evidence JSON</button><button class="pri" id="cb">Simulate a chargeback</button></div></div>
+ <div class="kv" style="margin-top:14px">
+ <div>Order details</div><div>${c.item}, ${c.colour}, ${c.size}, ${c.qty}</div>
+ <div>Amount approved</div><div>${money(c.price+TAX)} total (${money(c.price)} + ${money(TAX)} tax)</div>
+ <div>Terms shown</div><div>Free delivery Thu Dec 10 · 30-day returns · price change $109.95 → $119.95 shown before approval</div>
+ <div>Approval linkage</div><div>Cart v2 · <span class="mono">sha256 ${S.hash.slice(0,24)}…</span> · ${esc(S.auth.kind)} · ${S.authAt.toLocaleString()}</div>
+ <div>Order linkage</div><div>Ridgeline order <span class="mono">${esc(S.orderId)}</span> · credential <span class="mono">${esc(S.auth.id.slice(0,18))}…</span></div></div>
+ <b style="display:block;margin-top:16px">What happened</b><ul class="tl">${S.log.map(l=>`<li><span class="note">${hm(l.t)}</span> · ${esc(l.text)}</li>`).join('')}</ul>
+ <div class="disp" id="disp"><b>Chargeback opened: "Item not as described"</b><p style="margin:6px 0">Alex's bank says the order wasn't authorized as placed. Ridgeline attaches this record: the shopper confirmed men's US 10 wide, saw the $10 price change, and approved ${money(c.price+TAX)} on their own device. The earlier women's US 12 cart was flagged and never charged.</p><span class="st s-ok">Evidence ready · 1 click</span></div>`;
+ $('#cp').onclick=async()=>{try{await navigator.clipboard.writeText(JSON.stringify(rec,null,2));toast('Evidence JSON copied')}catch(x){toast('Copy blocked here')}};
+ $('#cb').onclick=()=>{$('#disp').style.display='block';$('#disp').scrollIntoView({behavior:'smooth',block:'center'})};
+ e.scrollIntoView({behavior:'smooth',block:'start'});
+}
+go(1);
+}
+</script>
+</body>
+</html>
