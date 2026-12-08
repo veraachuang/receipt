@@ -115,7 +115,7 @@ export function orderPaused(id: string, origin: string) {
   // The agent typed its own name, so keep only plain characters: no links or line breaks in the shopper's text.
   const by = d.placedBy.name.replace(/[^\p{L}\p{N} '-]/gu, '').slice(0, 24).trim() || 'Someone'
   const items = d.lines.length > 1 ? `${d.lines.length} items` : d.lines[0].item
-  void text(to, `Thessel (demo store): ${by} ${o.version > 1 ? 'sent a corrected cart' : 'wants to buy'}: ${items}, ${C.money(d.total)}. Check it before it goes through: ${origin}/r/${t}`).then(({ error: e, note }) => {
+  void text(to, `${C.MERCHANT} (demo store): ${by} ${o.version > 1 ? 'sent a corrected cart' : 'wants to buy'}: ${items}, ${C.money(d.total)}. Check it before it goes through: ${origin}/r/${t}`).then(({ error: e, note }) => {
     status(e ? `Text failed. ${e}` : `Text for ${id} ${note}.`)
     C.log(id, 'Receipt', e ? 'The review text could not be sent' : `Review link for cart v${o.version} ${note} for the number ending ${to.slice(-4)}`)
   }).catch(console.error)

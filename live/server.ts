@@ -53,7 +53,7 @@ async function internal(q: IncomingMessage, r: ServerResponse, path: string, url
   if (q.headers['x-forwarded-for'] || !same(String(q.headers['x-receipt-key'] ?? ''), MERCHANT_KEY)) throw new Http(404, 'Page not found')
   if (path === '/internal/holds' && q.method === 'POST') {
     const b = await json(q), id = String(b.number ?? ''), now = Date.now(), ua = String(b.userAgent ?? '').slice(0, 300), customer = String(b.customer ?? '').slice(0, 60)
-    if (!/^TH\d{4,9}$/.test(id) || !b.placedBy?.name) throw new Http(400, 'The order is not valid.')
+    if (!C.ORDER_ID.test(id) || !b.placedBy?.name) throw new Http(400, 'The order is not valid.')
     const prev = C.orderBy('id', id)
     if (prev ? !b.k || !same(prev.k, String(b.k)) || prev.status !== 'changes_requested' : b.k) throw new Http(409, 'The order being corrected has ended. Start a new order.')
     const d = C.buildDoc(id, (prev?.version ?? 0) + 1, customer, b.placedBy, b.cart, prev ? C.docOf(prev) : null)
@@ -68,12 +68,12 @@ async function internal(q: IncomingMessage, r: ServerResponse, path: string, url
       if (Number((C.db.prepare("SELECT count(*) c FROM orders WHERE status='pending'").get() as any).c) >= 50) throw new Http(429, 'Too many orders are waiting. Try again later.')
       C.db.prepare("INSERT INTO orders(id,k,token,status,version,doc,hash,ua,created,at) VALUES(?,?,?,'pending',1,?,?,?,?,?)").run(id, k, C.rnd(), t, hash, ua, now, now)
       C.log(id, d.placedBy.name, `Checked out: ${d.lines.map(l => `${l.qty} × ${l.item}, ${C.optText(l)}`).join('; ')} for ${C.money(d.total)}`)
-      C.log(id, 'Thessel', 'Paused the order before payment'); C.log(id, 'Receipt', 'Asked the shopper to review the final cart')
+      C.log(id, C.MERCHANT, 'Paused the order before payment'); C.log(id, 'Receipt', 'Asked the shopper to review the final cart')
     }
     // After the merchant has the answer, so it has stored the hold before the shopper can act.
     send(r, { k, version: d.version, hash }); setTimeout(() => N.orderPaused(id, ORIGIN), 300); return
   }
-  const x = path.match(/^\/internal\/holds\/(TH\d{4,9})$/)
+  const x = path.match(/^\/internal\/holds\/(TH\d{4,9}|CL-\d{6})$/)
   let o = x ? C.orderBy('id', x[1]) : undefined
   if (!x || !o) throw new Http(404, 'Order not found')
   if (url.searchParams.get('wait') === '1' && waiting < 100) {
@@ -86,13 +86,13 @@ async function internal(q: IncomingMessage, r: ServerResponse, path: string, url
 }
 /** Tells the merchant to place the approved order. */
 async function release(o: C.Order) {
-  let p = 'Thessel could not be reached to place the order.'
+  let p = `${C.MERCHANT} could not be reached to place the order.`
   for (let i = 0; i < 2; i++) try {
     const x = await fetch(STORE + '/api/receipt/release', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-receipt-key': MERCHANT_KEY }, body: JSON.stringify({ number: o.id, version: o.version, hash: o.hash }), signal: AbortSignal.timeout(10_000) })
-    if (x.ok) { C.setProblem(o.id, null); C.log(o.id, 'Thessel', `Placed order ${o.id}. Demo store: no payment taken, nothing ships`); return }
+    if (x.ok) { C.setProblem(o.id, null); C.log(o.id, C.MERCHANT, `Placed order ${o.id}. Demo store: no payment taken, nothing ships`); return }
     p = ((await x.json().catch(() => ({}))) as any).error ?? p; break
   } catch { /* try once more */ }
-  C.setProblem(o.id, p); C.log(o.id, 'Thessel', `Approved, but the order was not placed: ${p}`)
+  C.setProblem(o.id, p); C.log(o.id, C.MERCHANT, `Approved, but the order was not placed: ${p}`)
 }
 /** Everything else is the storefront. Receipt's own cookies are not passed to it. */
 function proxy(q: IncomingMessage, r: ServerResponse) {
@@ -152,7 +152,7 @@ async function phone(q: IncomingMessage, r: ServerResponse, path: string) {
     else { const k = await checkSig(o, b.response); if (!k) throw new Http(400, 'The device signature did not match this cart.'); a = { simulated: false, method: 'Device passkey (Face ID / Touch ID)', at: Date.now(), ticked: C.tickKeys(d), response: b.response, credentialId: k.id } }
     if (!C.move(o, 'approved', { approval: JSON.stringify(a) })) throw new Http(409, 'This order changed. Nothing was approved.')
     C.log(o.id, 'Shopper', `Approved ${C.money(d.total, d.currency)} (cart v${o.version}): ${a.method}`); C.log(o.id, 'Receipt', `Saved record rcpt_${o.hash.slice(0, 12)} with order ${o.id}`)
-    if (d.merchant === 'Thessel') await release(o)
+    if (d.merchant === C.MERCHANT) await release(o)
     return send(r, { ok: true })
   }
   throw new Http(404, 'Page not found')
@@ -171,12 +171,12 @@ async function admin(q: IncomingMessage, r: ServerResponse, path: string) {
   }
   if (path === '/admin/number/test' && q.method === 'POST') { await N.test(); return go(r, '/admin/pair') }
   if (path === '/admin/unpair' && q.method === 'POST') { C.setSetting('phone', C.rnd()); return go(r, '/admin/pair') }
-  const x = path.match(/^\/admin\/orders\/((?:RDG-|TH)\d{4,9})(\.json)?$/), o = x && C.orderBy('id', x[1])
+  const x = path.match(/^\/admin\/orders\/((?:RDG-|TH)\d{4,9}|CL-\d{6})(\.json)?$/), o = x && C.orderBy('id', x[1])
   if (x && o) {
     const a = o.approval ? JSON.parse(o.approval) as C.Approval : null
     const hashOk = C.sha(o.doc).toString('hex') === o.hash, sigOk = a && !a.simulated ? !!(await checkSig(o, a.response)) : null
     if (x[2]) { r.setHeader('Content-Disposition', `attachment; filename="${o.id}.json"`); return send(r, { demo: true, record: 'rcpt_' + o.hash.slice(0, 12), status: o.status, cart_exact_text: o.doc, cart: C.docOf(o), cart_sha256: o.hash, fingerprint_matches: hashOk, approval: a, signature_valid: sigOk, public_key_cose_b64url: a?.credentialId ? keys().find(k => k.id === a.credentialId)?.pub : null, agent_user_agent: o.ua, events: C.events(o.id).map(e => ({ ...e, t: new Date(e.t).toISOString() })) }) }
-    return html(r, V.evidence(o, a, hashOk, sigOk))
+    return html(r, V.evidence(o, a, hashOk, sigOk, /[?&]dispute=1(&|$)/.test(q.url ?? '')))
   }
   throw new Http(404, 'Page not found')
 }
@@ -211,4 +211,20 @@ createServer(async (q, r) => {
     if ((q.url ?? '').match(/^\/(api|internal)/)) return send(r, { error: h.message }, h.status)
     html(r, V.error(h.message), h.status)
   }
+}).on('upgrade', (q, sock, head) => {
+  // The store's dev server live-reloads over a WebSocket, and Next 16 dev pages
+  // only start once it connects. Pass /_next/ upgrades straight through.
+  if (!(q.url ?? '').startsWith('/_next/')) return sock.destroy()
+  const to = new URL(STORE)
+  const up = request({ host: to.hostname, port: to.port, path: q.url, method: 'GET', headers: { ...q.headers, host: to.host } })
+  up.on('upgrade', (a, upSock, upHead) => {
+    sock.write(`HTTP/1.1 101 Switching Protocols\r\n${Object.entries(a.headers).map(([k, v]) => `${k}: ${v}`).join('\r\n')}\r\n\r\n`)
+    if (upHead.length) sock.write(upHead)
+    if (head.length) upSock.write(head)
+    upSock.pipe(sock).pipe(upSock)
+    upSock.on('error', () => sock.destroy()); sock.on('error', () => upSock.destroy())
+  })
+  up.on('response', () => sock.destroy())
+  up.on('error', () => sock.destroy())
+  up.end()
 }).listen(PORT, process.env.HOST ?? '127.0.0.1', () => console.log(`Live store  ${ORIGIN}\nConsole     ${ORIGIN}/admin   (key: ${process.env.ADMIN_KEY ? 'from ADMIN_KEY' : ADMIN})`))
