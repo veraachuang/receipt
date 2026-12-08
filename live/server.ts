@@ -169,7 +169,7 @@ async function admin(q: IncomingMessage, r: ServerResponse, path: string) {
     if (n !== N.number()) { C.setSetting('shopper', n); C.setSetting('phone', C.rnd()); C.setSetting('textstatus', '') }
     return go(r, '/admin/pair')
   }
-  if (path === '/admin/number/test' && q.method === 'POST') { await N.test(); return go(r, '/admin/pair') }
+  if (path === '/admin/number/test' && q.method === 'POST') { void N.test(); return go(r, '/admin/pair') }
   if (path === '/admin/unpair' && q.method === 'POST') { C.setSetting('phone', C.rnd()); return go(r, '/admin/pair') }
   const x = path.match(/^\/admin\/orders\/((?:RDG-|TH)\d{4,9}|CL-\d{6})(\.json)?$/), o = x && C.orderBy('id', x[1])
   if (x && o) {

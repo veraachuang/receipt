@@ -74,12 +74,13 @@ async function sendSendblue(c: NonNullable<ReturnType<typeof sendblue>>, to: str
     const m = await res.json().catch(() => ({})) as any
     if (!res.ok || bad(m)) return fail(why(m, res.status))
     let st = String(m.status ?? '').toUpperCase()
-    for (let i = 0; m.message_handle && i < 8 && st !== 'DELIVERED'; i++) {
+    // Sendblue can fail a text well after accepting it (e.g. 5505, preparation expired), so watch for a minute.
+    for (let i = 0; m.message_handle && i < 30 && st !== 'DELIVERED'; i++) {
       await new Promise(f => setTimeout(f, 2000))
       try {
         const g = await fetch(`${base}/api/v2/messages/${encodeURIComponent(m.message_handle)}`, { headers, signal: AbortSignal.timeout(8_000) }); if (!g.ok) continue
         const j = await g.json() as any, x = [j.data ?? j].flat()[0]
-        if (bad(x)) return fail(why(x))
+        if (bad(x)) return fail(why(x) + (x?.error_code ? ` (Sendblue ${x.error_code})` : ''))
         st = String(x.status ?? '').toUpperCase()
       } catch { continue }
     }
