@@ -1,1 +1,1 @@
-{"version":"0.0.1","configurations":[{"name":"receipt","runtimeExecutable":"npm","runtimeArgs":["run","dev","--","--strictPort"],"port":5173}]}
+{"version": "0.0.1", "configurations": [{"name": "receipt", "runtimeExecutable": "npm", "runtimeArgs": ["run", "dev", "--", "--strictPort"], "port": 5173}, {"name": "valangin", "runtimeExecutable": "npm", "runtimeArgs": ["--prefix", "Valangin", "run", "dev"], "port": 3100}, {"name": "calame-live", "runtimeExecutable": "npm", "runtimeArgs": ["run", "live:calame"], "port": 8787}]}

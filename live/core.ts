@@ -14,6 +14,11 @@ CREATE TABLE IF NOT EXISTS events(id INTEGER PRIMARY KEY, ord TEXT NOT NULL, t I
 CREATE TABLE IF NOT EXISTS releases(ord TEXT PRIMARY KEY, problem TEXT);
 CREATE TABLE IF NOT EXISTS passkeys(id TEXT PRIMARY KEY, pub TEXT NOT NULL, counter INTEGER NOT NULL, transports TEXT, at INTEGER NOT NULL);`)
 
+/** The store Receipt sits in front of. Set by the start script: Thessel (furniture, GBP) or Calame (jewelry, USD). */
+export const MERCHANT = process.env.MERCHANT ?? 'Thessel'
+export const CURRENCY = process.env.CURRENCY ?? (MERCHANT === 'Thessel' ? 'GBP' : 'USD')
+/** Order numbers each store uses: TH123456 (Thessel), CL-123456 (Calame). */
+export const ORDER_ID = /^(?:TH\d{4,9}|CL-\d{6})$/
 export const rnd = (n = 24) => randomBytes(n).toString('base64url')
 export const sha = (s: string) => createHash('sha256').update(s).digest()
 export function setting(k: string, make: () => string) {
@@ -22,7 +27,7 @@ export function setting(k: string, make: () => string) {
   const v = make(); db.prepare('INSERT INTO settings VALUES(?,?)').run(k, v); return v
 }
 export function setSetting(k: string, v: string) { db.prepare('INSERT INTO settings VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v').run(k, v) }
-export const money = (n: number, cur = 'GBP') => `${n < 0 ? '−' : ''}${cur === 'GBP' ? '£' : '$'}${Math.abs(n).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+export const money = (n: number, cur = CURRENCY) => `${n < 0 ? '−' : ''}${cur === 'GBP' ? '£' : '$'}${Math.abs(n).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 
 export interface Line { sku: string; item: string; options: [string, string][]; image?: string; qty: number; price: number }
 export interface PlacedBy { kind: 'agent' | 'person'; name: string; verified: false }
@@ -31,11 +36,29 @@ export interface Approval { simulated: boolean; method: string; at: number; tick
 export interface Order { id: string; k: string; token: string; status: 'pending' | 'changes_requested' | 'approved' | 'declined' | 'expired'; version: number; doc: string; hash: string; ua: string; note: string | null; flagged: number; created: number; at: number; approval: string | null }
 
 export const optText = (l: Line) => l.options.map(o => o[1]).join(', ')
-export const tickKeys = (d: Doc) => [...d.lines.flatMap((l, i) => [...l.options.map((_, j) => `${i}.o${j}`), `${i}.qty`, `${i}.price`]), 'delivery', ...(d.address ? ['address'] : [])]
+export const tickKeys = (d: Doc) => [...d.lines.flatMap((l, i) => [...l.options.map((_, j) => `${i}.o${j}`), `${i}.qty`, `${i}.price`]), 'delivery', ...(d.address ? ['address'] : []), ...d.charges.map((_, i) => `fee${i}`)]
 const desc = (l: Line, c: string) => `${l.qty} × ${l.item}${l.options.length ? ', ' + optText(l) : ''}, ${money(l.price, c)}`
 function diff(a: Doc | null, b: Doc) {
   if (!a) return []
-  const x = a.lines.map(l => desc(l, a.currency)), y = b.lines.map(l => desc(l, b.currency)), out = [...x.filter(v => !y.includes(v)).map(v => 'Removed: ' + v), ...y.filter(v => !x.includes(v)).map(v => 'Added: ' + v)]
+  // Lines that are identical in both carts are left out. A changed line is matched to
+  // its counterpart (same SKU, else same item) and only what changed on it is named.
+  const gone = a.lines.filter(l => !b.lines.some(m => desc(m, b.currency) === desc(l, a.currency)))
+  const fresh = b.lines.filter(l => !a.lines.some(m => desc(m, a.currency) === desc(l, b.currency)))
+  const out: string[] = [], added: Line[] = []
+  for (const l of fresh) {
+    const i = gone.findIndex(g => g.sku === l.sku), j = i >= 0 ? i : gone.findIndex(g => g.item === l.item)
+    if (j < 0) { added.push(l); continue }
+    const o = gone.splice(j, 1)[0], what: string[] = []
+    const keys = [...new Set([...o.options.map(x => x[0]), ...l.options.map(x => x[0])])]
+    for (const k of keys) {
+      const was = o.options.find(x => x[0] === k)?.[1], now = l.options.find(x => x[0] === k)?.[1]
+      if (was !== now) what.push(`${k}: ${was ?? 'none'} → ${now ?? 'none'}`)
+    }
+    if (o.qty !== l.qty) what.push(`Quantity: ${o.qty} → ${l.qty}`)
+    if (o.price !== l.price) what.push(`Price: ${money(o.price, a.currency)} → ${money(l.price, b.currency)}`)
+    out.push(`${l.item}: ${what.join('; ') || 'details changed'}`)
+  }
+  out.push(...gone.map(l => 'Removed: ' + desc(l, a.currency)), ...added.map(l => 'Added: ' + desc(l, b.currency)))
   const fee = (d: Doc) => d.charges.map(([n, v]) => `${n} ${money(v, d.currency)}`).join(', ')
   if (a.delivery !== b.delivery) out.push('Delivery: ' + b.delivery)
   if (a.address !== b.address) out.push('Address: ' + b.address)
@@ -52,9 +75,9 @@ export function buildDoc(order: string, version: number, customer: string, by: {
   const sub = c.lines.reduce((s: number, l: any) => s + l.price * l.qty, 0), total = c.charges.reduce((s: number, x: any) => s + x[1], sub)
   if (sub !== c.subtotal || total !== c.total) return 'The total does not match the cart.'
   const d: Doc = {
-    merchant: 'Thessel', order, version, nonce: rnd(16), customer, placedBy: { kind: by.kind === 'agent' ? 'agent' : 'person', name: str(by.name, 40), verified: false },
+    merchant: MERCHANT, order, version, nonce: rnd(16), customer, placedBy: { kind: by.kind === 'agent' ? 'agent' : 'person', name: str(by.name, 40), verified: false },
     lines: c.lines.map((l: any) => ({ sku: str(l.sku, 80), item: str(l.item, 120), options: l.options.map((o: any) => [str(o[0], 40), str(o[1], 80)]), image: /^\/[\w][\w./-]*$/.test(l.image) ? l.image : undefined, qty: l.qty, price: l.price / 100 })),
-    subtotal: sub / 100, charges: c.charges.map((x: any) => [str(x[0], 60), x[1] / 100]), total: total / 100, currency: 'GBP', delivery: str(c.delivery), address: str(c.address), terms: str(c.terms), payment: str(c.payment, 60), changes: [] }
+    subtotal: sub / 100, charges: c.charges.map((x: any) => [str(x[0], 60), x[1] / 100]), total: total / 100, currency: CURRENCY, delivery: str(c.delivery), address: str(c.address), terms: str(c.terms), payment: str(c.payment, 60), changes: [] }
   d.changes = diff(prev, d)
   return d
 }

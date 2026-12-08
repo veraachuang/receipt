@@ -74,12 +74,13 @@ async function sendSendblue(c: NonNullable<ReturnType<typeof sendblue>>, to: str
     const m = await res.json().catch(() => ({})) as any
     if (!res.ok || bad(m)) return fail(why(m, res.status))
     let st = String(m.status ?? '').toUpperCase()
-    for (let i = 0; m.message_handle && i < 8 && st !== 'DELIVERED'; i++) {
+    // Sendblue can fail a text well after accepting it (e.g. 5505, preparation expired), so watch for a minute.
+    for (let i = 0; m.message_handle && i < 30 && st !== 'DELIVERED'; i++) {
       await new Promise(f => setTimeout(f, 2000))
       try {
         const g = await fetch(`${base}/api/v2/messages/${encodeURIComponent(m.message_handle)}`, { headers, signal: AbortSignal.timeout(8_000) }); if (!g.ok) continue
         const j = await g.json() as any, x = [j.data ?? j].flat()[0]
-        if (bad(x)) return fail(why(x))
+        if (bad(x)) return fail(why(x) + (x?.error_code ? ` (Sendblue ${x.error_code})` : ''))
         st = String(x.status ?? '').toUpperCase()
       } catch { continue }
     }
@@ -115,7 +116,7 @@ export function orderPaused(id: string, origin: string) {
   // The agent typed its own name, so keep only plain characters: no links or line breaks in the shopper's text.
   const by = d.placedBy.name.replace(/[^\p{L}\p{N} '-]/gu, '').slice(0, 24).trim() || 'Someone'
   const items = d.lines.length > 1 ? `${d.lines.length} items` : d.lines[0].item
-  void text(to, `Thessel (demo store): ${by} ${o.version > 1 ? 'sent a corrected cart' : 'wants to buy'}: ${items}, ${C.money(d.total)}. Check it before it goes through: ${origin}/r/${t}`).then(({ error: e, note }) => {
+  void text(to, `${C.MERCHANT} (demo store): ${by} ${o.version > 1 ? 'sent a corrected cart' : 'wants to buy'}: ${items}, ${C.money(d.total)}. Check it before it goes through: ${origin}/r/${t}`).then(({ error: e, note }) => {
     status(e ? `Text failed. ${e}` : `Text for ${id} ${note}.`)
     C.log(id, 'Receipt', e ? 'The review text could not be sent' : `Review link for cart v${o.version} ${note} for the number ending ${to.slice(-4)}`)
   }).catch(console.error)
