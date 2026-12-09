@@ -1,0 +1,9 @@
+name = "React Router"
+roles = ["frontend", "backend"]
+webhooks_path = "/webhooks/app/uninstalled"
+# Fixed so Receipt (live/server.ts) can reach this app at http://127.0.0.1:3457.
+port = 3457
+
+[commands]
+predev = "npx prisma generate"
+dev = "npx prisma migrate deploy && npm exec react-router dev"

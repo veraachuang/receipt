@@ -1,0 +1,16 @@
+<div class="wrap">
+  <header class="page-head" style="padding-top:var(--s-7)">
+    <p class="label">Calame · Valangin</p>
+    <h1>{% if collection.handle == 'jewelry' %}Jewelry{% else %}{{ collection.title }}{% endif %}</h1>
+    <div class="lede">{{ collection.description | strip_html }}</div>
+    <nav class="options jewel-cats" aria-label="Categories">
+      <a class="option"{% if collection.handle == 'jewelry' %} aria-current="true"{% endif %} href="/collections/jewelry">All</a>
+      {%- assign cats = 'rings,necklaces,bracelets' | split: ',' -%}{%- for h in cats -%}<a class="option"{% if collection.handle == h %} aria-current="true"{% endif %} href="/collections/{{ h }}">{{ collections[h].title }}</a>{%- endfor -%}
+    </nav>
+  </header>
+  {%- paginate collection.products by 48 -%}
+  <div class="tiles section">
+    {%- for product in collection.products -%}{%- render 'tile', product: product, loading: 'lazy' -%}{%- endfor -%}
+  </div>
+  {%- endpaginate -%}
+</div>

@@ -1,0 +1,21 @@
+<header class="site-header">
+  <div class="wrap site-header__bar">
+    <nav class="nav nav--start" aria-label="Primary">
+      <a href="/collections/jewelry">Jewelry</a><a href="/collections/rings">Rings</a><a href="/collections/necklaces">Necklaces</a><a href="/collections/bracelets">Bracelets</a>
+    </nav>
+    <a class="wordmark" aria-label="Calame, home" href="/">CALAME</a>
+    <nav class="nav nav--end" aria-label="Services and bag">
+      <a class="hide-sm" href="{{ routes.account_url }}">Order status</a>
+      <a aria-label="Bag" href="{{ routes.cart_url }}">Bag{% if cart.item_count > 0 %} ({{ cart.item_count }}){% endif %}</a>
+      <details class="menu">
+        <summary>Menu</summary>
+        <div class="menu__panel">
+          <p class="label">Jewelry</p>
+          <ul><li><a href="/collections/jewelry">All jewelry</a></li><li><a href="/collections/rings">Rings</a></li><li><a href="/collections/necklaces">Necklaces</a></li><li><a href="/collections/bracelets">Bracelets</a></li></ul>
+          <p class="label">Client services</p>
+          <ul><li><a href="{{ routes.account_url }}">Order status</a></li><li><a href="/pages/contact">Contact</a></li></ul>
+        </div>
+      </details>
+    </nav>
+  </div>
+</header>

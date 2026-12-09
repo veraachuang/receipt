@@ -1,0 +1,32 @@
+# Learn more about configuring your app at https://shopify.dev/docs/apps/tools/cli/configuration
+
+client_id = "84579516cb7143852c40d8d6da35f1c1"
+application_url = "https://fbd3-2607-fb90-ec9a-aca-409e-44f8-320c-5421.ngrok-free.app"
+embedded = true
+name = "Receipt"
+
+[access_scopes]
+# Learn more at https://shopify.dev/docs/apps/tools/cli/configuration#access_scopes
+# Orders: capture or cancel. Fulfillment orders: hold shipping. Products, publications, themes, navigation: set up the demo storefront.
+scopes = "read_orders,write_orders,read_merchant_managed_fulfillment_orders,write_merchant_managed_fulfillment_orders,read_products,write_products,write_publications,read_themes,write_themes,write_online_store_navigation,read_checkout_branding_settings,write_checkout_branding_settings,read_translations,write_translations,read_files,write_files"
+
+[webhooks]
+api_version = "2026-07"
+
+  [[webhooks.subscriptions]]
+  uri = "/webhooks/orders/create"
+  topics = [ "orders/create" ]
+
+  [[webhooks.subscriptions]]
+  uri = "/webhooks/app/uninstalled"
+  topics = [ "app/uninstalled" ]
+
+  [[webhooks.subscriptions]]
+  uri = "/webhooks/app/scopes_update"
+  topics = [ "app/scopes_update" ]
+
+[auth]
+redirect_urls = [ "https://fbd3-2607-fb90-ec9a-aca-409e-44f8-320c-5421.ngrok-free.app/auth/callback", "https://fbd3-2607-fb90-ec9a-aca-409e-44f8-320c-5421.ngrok-free.app/auth/shopify/callback", "https://fbd3-2607-fb90-ec9a-aca-409e-44f8-320c-5421.ngrok-free.app/api/auth/callback" ]
+
+[build]
+automatically_update_urls_on_dev = true

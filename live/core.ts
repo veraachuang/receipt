@@ -18,7 +18,9 @@ CREATE TABLE IF NOT EXISTS passkeys(id TEXT PRIMARY KEY, pub TEXT NOT NULL, coun
 export const MERCHANT = process.env.MERCHANT ?? 'Thessel'
 export const CURRENCY = process.env.CURRENCY ?? (MERCHANT === 'Thessel' ? 'GBP' : 'USD')
 /** Order numbers each store uses: TH123456 (Thessel), CL-123456 (Calame). */
-export const ORDER_ID = /^(?:TH\d{4,9}|CL-\d{6})$/
+export const ORDER_ID = /^(?:TH\d{4,9}|CL-\d{6}|SH-\d{1,9})$/
+/** Shopify orders (SH-) come from the Receipt Shopify app, not the store behind the proxy. */
+export const isShopify = (id: string) => id.startsWith('SH-')
 export const rnd = (n = 24) => randomBytes(n).toString('base64url')
 export const sha = (s: string) => createHash('sha256').update(s).digest()
 export function setting(k: string, make: () => string) {
@@ -67,7 +69,7 @@ function diff(a: Doc | null, b: Doc) {
   return out
 }
 /** Builds the exact cart the shopper will sign. Amounts arrive in pence and must add up. Returns a message if they don't. */
-export function buildDoc(order: string, version: number, customer: string, by: { kind: string; name: string }, c: any, prev: Doc | null): Doc | string {
+export function buildDoc(order: string, version: number, customer: string, by: { kind: string; name: string }, c: any, prev: Doc | null, merchant = MERCHANT): Doc | string {
   const str = (v: unknown, n = 300) => String(v ?? '').slice(0, n), int = Number.isSafeInteger
   if (!Array.isArray(c?.lines) || !c.lines.length || c.lines.length > 50 || !Array.isArray(c.charges)) return 'The cart is empty.'
   for (const l of c.lines) if (!int(l.price) || l.price < 0 || !int(l.qty) || l.qty < 1 || !Array.isArray(l.options)) return 'A line in the cart is not valid.'
@@ -75,8 +77,8 @@ export function buildDoc(order: string, version: number, customer: string, by: {
   const sub = c.lines.reduce((s: number, l: any) => s + l.price * l.qty, 0), total = c.charges.reduce((s: number, x: any) => s + x[1], sub)
   if (sub !== c.subtotal || total !== c.total) return 'The total does not match the cart.'
   const d: Doc = {
-    merchant: MERCHANT, order, version, nonce: rnd(16), customer, placedBy: { kind: by.kind === 'agent' ? 'agent' : 'person', name: str(by.name, 40), verified: false },
-    lines: c.lines.map((l: any) => ({ sku: str(l.sku, 80), item: str(l.item, 120), options: l.options.map((o: any) => [str(o[0], 40), str(o[1], 80)]), image: /^\/[\w][\w./-]*$/.test(l.image) ? l.image : undefined, qty: l.qty, price: l.price / 100 })),
+    merchant: str(merchant, 60) || MERCHANT, order, version, nonce: rnd(16), customer, placedBy: { kind: by.kind === 'agent' ? 'agent' : 'person', name: str(by.name, 40), verified: false },
+    lines: c.lines.map((l: any) => ({ sku: str(l.sku, 80), item: str(l.item, 120), options: l.options.map((o: any) => [str(o[0], 40), str(o[1], 80)]), image: /^\/[\w][\w./-]*$|^https:\/\/cdn\.shopify\.com\/[\w./%?=&-]+$/.test(l.image) ? l.image : undefined, qty: l.qty, price: l.price / 100 })),
     subtotal: sub / 100, charges: c.charges.map((x: any) => [str(x[0], 60), x[1] / 100]), total: total / 100, currency: CURRENCY, delivery: str(c.delivery), address: str(c.address), terms: str(c.terms), payment: str(c.payment, 60), changes: [] }
   d.changes = diff(prev, d)
   return d

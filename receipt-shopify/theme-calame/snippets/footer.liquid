@@ -1,0 +1,33 @@
+<footer class="site-footer">
+  <div class="wrap">
+    <div class="site-footer__cols">
+      <div>
+        <p class="wordmark" style="font-size:1.125rem">CALAME</p>
+        <p style="max-width:22rem;margin-top:var(--s-4);color:var(--ink-2)">Rings, necklaces and bracelets, engraved by hand in Valangin, canton of Neuchâtel, since 1921.</p>
+        <p class="label" style="margin-top:var(--s-6)">Letters from Calame</p>
+        <p class="small" style="margin:var(--s-2) 0 var(--s-3)">About six letters a year, and a welcome code for a first order.</p>
+        {%- form 'customer', id: 'footer-newsletter' -%}
+          <input type="hidden" name="contact[tags]" value="newsletter">
+          <div class="inline-form">
+            <label for="footer-email" class="sr-only">Email address</label>
+            <input id="footer-email" class="input" type="email" autocomplete="email" placeholder="Email address" required name="contact[email]">
+            <button class="btn" type="submit">Subscribe</button>
+          </div>
+          {%- if form.posted_successfully? -%}<p class="small" style="margin-top:var(--s-4)">Thank you. The next letter will reach you.</p>{%- endif -%}
+        {%- endform -%}
+      </div>
+      <div>
+        <p class="label">Jewelry</p>
+        <ul><li><a href="/collections/jewelry">All jewelry</a></li><li><a href="/collections/rings">Rings</a></li><li><a href="/collections/necklaces">Necklaces</a></li><li><a href="/collections/bracelets">Bracelets</a></li></ul>
+      </div>
+      <div>
+        <p class="label">Client services</p>
+        <ul><li><a href="{{ routes.account_url }}">Order status and returns</a></li><li><a href="/pages/contact">Contact</a></li></ul>
+      </div>
+    </div>
+    <div class="site-footer__base">
+      <span>© 1921–{{ 'now' | date: '%Y' }} Calame Bijouterie SA</span>
+      <span style="display:flex;gap:var(--s-5);flex-wrap:wrap"><a href="/policies/privacy-policy">Privacy</a><a href="/policies/terms-of-service">Terms</a><a href="/policies/legal-notice">Imprint</a></span>
+    </div>
+  </div>
+</footer>

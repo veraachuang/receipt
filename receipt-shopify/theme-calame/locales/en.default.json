@@ -1,0 +1,28 @@
+{
+  "general": {
+    "password_page": {
+      "login_form_heading": "Enter store using password"
+    }
+  },
+  "shopify": {
+    "checkout": {
+      "thank_you": {
+        "thank_you_title": "Waiting for your approval",
+        "confirmed_title": "Waiting for your approval",
+        "confirmed": "Waiting for approval",
+        "thank_you_confirmed_with_email_description": {
+          "single_store": "We’ve texted you a link from Receipt. Check this exact order and approve it with Face ID. Your card is authorized, not charged, and nothing is made or shipped until you do."
+        },
+        "thank_you_confirmed_with_phone_description": {
+          "single_store": "We’ve texted you a link from Receipt. Check this exact order and approve it with Face ID. Your card is authorized, not charged, and nothing is made or shipped until you do."
+        },
+        "thank_you_confirmed_with_email_and_phone_description": {
+          "single_store": "We’ve texted you a link from Receipt. Check this exact order and approve it with Face ID. Your card is authorized, not charged, and nothing is made or shipped until you do."
+        },
+        "thank_you_confirmed_order_with_email": "We’ve texted you a link from Receipt. Check this exact order and approve it with Face ID. Your card is authorized, not charged, and nothing is made or shipped until you do.",
+        "thank_you_confirmed_order_with_phone": "We’ve texted you a link from Receipt. Check this exact order and approve it with Face ID. Your card is authorized, not charged, and nothing is made or shipped until you do.",
+        "thank_you_confirmed_order_with_email_and_phone": "We’ve texted you a link from Receipt. Check this exact order and approve it with Face ID. Your card is authorized, not charged, and nothing is made or shipped until you do."
+      }
+    }
+  }
+}

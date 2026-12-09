@@ -56,7 +56,7 @@ async function internal(q: IncomingMessage, r: ServerResponse, path: string, url
     if (!C.ORDER_ID.test(id) || !b.placedBy?.name) throw new Http(400, 'The order is not valid.')
     const prev = C.orderBy('id', id)
     if (prev ? !b.k || !same(prev.k, String(b.k)) || prev.status !== 'changes_requested' : b.k) throw new Http(409, 'The order being corrected has ended. Start a new order.')
-    const d = C.buildDoc(id, (prev?.version ?? 0) + 1, customer, b.placedBy, b.cart, prev ? C.docOf(prev) : null)
+    const d = C.buildDoc(id, (prev?.version ?? 0) + 1, customer, b.placedBy, b.cart, prev ? C.docOf(prev) : null, String(b.merchant ?? ''))
     if (typeof d === 'string') throw new Http(400, d)
     const t = JSON.stringify(d), hash = C.sha(t).toString('hex'), k = prev?.k ?? C.rnd(12)
     if (prev) {
@@ -68,13 +68,13 @@ async function internal(q: IncomingMessage, r: ServerResponse, path: string, url
       if (Number((C.db.prepare("SELECT count(*) c FROM orders WHERE status='pending'").get() as any).c) >= 50) throw new Http(429, 'Too many orders are waiting. Try again later.')
       C.db.prepare("INSERT INTO orders(id,k,token,status,version,doc,hash,ua,created,at) VALUES(?,?,?,'pending',1,?,?,?,?,?)").run(id, k, C.rnd(), t, hash, ua, now, now)
       C.log(id, d.placedBy.name, `Checked out: ${d.lines.map(l => `${l.qty} × ${l.item}, ${C.optText(l)}`).join('; ')} for ${C.money(d.total)}`)
-      C.log(id, C.MERCHANT, 'Paused the order before payment'); C.log(id, 'Receipt', 'Asked the shopper to review the final cart')
+      C.log(id, d.merchant, C.isShopify(id) ? 'Paused the order: card authorized, not charged, nothing ships' : 'Paused the order before payment'); C.log(id, 'Receipt', 'Asked the shopper to review the final cart')
     }
     // After the merchant has the answer, so it has stored the hold before the shopper can act.
     send(r, { k, version: d.version, hash }); setTimeout(() => N.orderPaused(id, ORIGIN), 300); return
   }
-  const x = path.match(/^\/internal\/holds\/(TH\d{4,9}|CL-\d{6})$/)
-  let o = x ? C.orderBy('id', x[1]) : undefined
+  const x = path.match(/^\/internal\/holds\/([\w-]{3,20})$/)
+  let o = x && C.ORDER_ID.test(x[1]) ? C.orderBy('id', x[1]) : undefined
   if (!x || !o) throw new Http(404, 'Order not found')
   if (url.searchParams.get('wait') === '1' && waiting < 100) {
     // Hold until the shopper answers, at most 20 seconds so proxies and browsers don't time out.
@@ -84,15 +84,29 @@ async function internal(q: IncomingMessage, r: ServerResponse, path: string, url
   }
   send(r, { status: o.status, version: o.version, note: o.note, problem: C.problem(o.id) })
 }
+/** Where the merchant's side lives: the Shopify app for SH- orders, otherwise the store behind the proxy. */
+const SHOPIFY_APP = (process.env.SHOPIFY_APP_URL ?? 'http://127.0.0.1:3457').replace(/\/$/, '')
+const merchantUrl = (o: C.Order) => C.isShopify(o.id) ? SHOPIFY_APP : STORE
+/** Tells a Shopify merchant the shopper declined or sent the cart back, so it can cancel or keep holding the order. */
+async function tell(o: C.Order, status: 'declined' | 'changes_requested', note = '') {
+  if (!C.isShopify(o.id)) return
+  try {
+    const x = await fetch(SHOPIFY_APP + '/api/receipt/answer', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-receipt-key': MERCHANT_KEY }, body: JSON.stringify({ number: o.id, version: o.version, status, note }), signal: AbortSignal.timeout(15_000) })
+    const r = (await x.json().catch(() => ({}))) as any
+    if (x.ok) C.log(o.id, C.docOf(o).merchant, r.done ?? (status === 'declined' ? 'Cancelled the order. The card was not charged' : 'Kept the order on hold'))
+    else C.setProblem(o.id, r.error ?? 'The store did not accept the answer.')
+  } catch { C.setProblem(o.id, 'The store could not be reached with the answer.') }
+}
 /** Tells the merchant to place the approved order. */
 async function release(o: C.Order) {
-  let p = `${C.MERCHANT} could not be reached to place the order.`
+  const who = C.docOf(o).merchant
+  let p = `${who} could not be reached to place the order.`
   for (let i = 0; i < 2; i++) try {
-    const x = await fetch(STORE + '/api/receipt/release', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-receipt-key': MERCHANT_KEY }, body: JSON.stringify({ number: o.id, version: o.version, hash: o.hash }), signal: AbortSignal.timeout(10_000) })
-    if (x.ok) { C.setProblem(o.id, null); C.log(o.id, C.MERCHANT, `Placed order ${o.id}. Demo store: no payment taken, nothing ships`); return }
+    const x = await fetch(merchantUrl(o) + '/api/receipt/release', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-receipt-key': MERCHANT_KEY }, body: JSON.stringify({ number: o.id, version: o.version, hash: o.hash }), signal: AbortSignal.timeout(10_000) })
+    if (x.ok) { const r = (await x.json().catch(() => ({}))) as any; C.setProblem(o.id, null); C.log(o.id, who, r.done ?? `Placed order ${o.id}. Demo store: no payment taken, nothing ships`); return }
     p = ((await x.json().catch(() => ({}))) as any).error ?? p; break
   } catch { /* try once more */ }
-  C.setProblem(o.id, p); C.log(o.id, C.MERCHANT, `Approved, but the order was not placed: ${p}`)
+  C.setProblem(o.id, p); C.log(o.id, who, `Approved, but the order was not placed: ${p}`)
 }
 /** Everything else is the storefront. Receipt's own cookies are not passed to it. */
 function proxy(q: IncomingMessage, r: ServerResponse) {
@@ -142,8 +156,8 @@ async function phone(q: IncomingMessage, r: ServerResponse, path: string) {
     const o = C.orderBy('token', x[1]), b = await json(q)
     if (!o || o.status !== 'pending') throw new Http(409, 'This cart is no longer waiting for approval.')
     const d = C.docOf(o)
-    if (x[2] === 'flag') { const t = String(b.text ?? '').trim().slice(0, 300); if (!t) throw new Http(400, 'Say what is wrong.'); if (!C.move(o, 'changes_requested', { note: t, flagged: true })) throw new Http(409, 'This order changed.'); C.log(o.id, 'Shopper', `Flagged cart v${o.version}: “${t}”`); return send(r, { ok: true }) }
-    if (x[2] === 'decline') { if (!C.move(o, 'declined')) throw new Http(409, 'This order changed.'); C.log(o.id, 'Shopper', `Declined cart v${o.version}. Nothing was charged`); return send(r, { ok: true }) }
+    if (x[2] === 'flag') { const t = String(b.text ?? '').trim().slice(0, 300); if (!t) throw new Http(400, 'Say what is wrong.'); if (!C.move(o, 'changes_requested', { note: t, flagged: true })) throw new Http(409, 'This order changed.'); C.log(o.id, 'Shopper', `Flagged cart v${o.version}: “${t}”`); void tell(o, 'changes_requested', t); return send(r, { ok: true }) }
+    if (x[2] === 'decline') { if (!C.move(o, 'declined')) throw new Http(409, 'This order changed.'); C.log(o.id, 'Shopper', `Declined cart v${o.version}. Nothing was charged`); void tell(o, 'declined'); return send(r, { ok: true }) }
     if (x[2] === 'options') return send(r, await generateAuthenticationOptions({ rpID: RP, challenge: new Uint8Array(Buffer.from(o.hash, 'hex')), userVerification: 'required', allowCredentials: keys().map(k => ({ id: k.id, transports: ['internal'] })) }))
     const ticked: string[] = Array.isArray(b.ticked) ? b.ticked.map(String) : []
     if (!C.tickKeys(d).every(k => ticked.includes(k))) throw new Http(400, 'Confirm every line first.')
@@ -152,7 +166,7 @@ async function phone(q: IncomingMessage, r: ServerResponse, path: string) {
     else { const k = await checkSig(o, b.response); if (!k) throw new Http(400, 'The device signature did not match this cart.'); a = { simulated: false, method: 'Device passkey (Face ID / Touch ID)', at: Date.now(), ticked: C.tickKeys(d), response: b.response, credentialId: k.id } }
     if (!C.move(o, 'approved', { approval: JSON.stringify(a) })) throw new Http(409, 'This order changed. Nothing was approved.')
     C.log(o.id, 'Shopper', `Approved ${C.money(d.total, d.currency)} (cart v${o.version}): ${a.method}`); C.log(o.id, 'Receipt', `Saved record rcpt_${o.hash.slice(0, 12)} with order ${o.id}`)
-    if (d.merchant === C.MERCHANT) await release(o)
+    if (d.merchant === C.MERCHANT || C.isShopify(o.id)) await release(o)
     return send(r, { ok: true })
   }
   throw new Http(404, 'Page not found')
@@ -171,7 +185,7 @@ async function admin(q: IncomingMessage, r: ServerResponse, path: string) {
   }
   if (path === '/admin/number/test' && q.method === 'POST') { void N.test(); return go(r, '/admin/pair') }
   if (path === '/admin/unpair' && q.method === 'POST') { C.setSetting('phone', C.rnd()); return go(r, '/admin/pair') }
-  const x = path.match(/^\/admin\/orders\/((?:RDG-|TH)\d{4,9}|CL-\d{6})(\.json)?$/), o = x && C.orderBy('id', x[1])
+  const x = path.match(/^\/admin\/orders\/((?:RDG-|TH)\d{4,9}|CL-\d{6}|SH-\d{1,9})(\.json)?$/), o = x && C.orderBy('id', x[1])
   if (x && o) {
     const a = o.approval ? JSON.parse(o.approval) as C.Approval : null
     const hashOk = C.sha(o.doc).toString('hex') === o.hash, sigOk = a && !a.simulated ? !!(await checkSig(o, a.response)) : null
@@ -198,7 +212,7 @@ createServer(async (q, r) => {
     const mine = FILES[path] || /^\/(admin|phone|pair|review|r|internal|f)(\/|$)|^\/api\/(phone|review)(\/|$)/.test(path)
     if (!mine) { if (q.method === 'POST' && path === '/api/checkout') limit(); return proxy(q, r) }
     r.setHeader('X-Robots-Tag', 'noindex, nofollow'); r.setHeader('X-Content-Type-Options', 'nosniff'); r.setHeader('X-Frame-Options', 'DENY'); r.setHeader('Referrer-Policy', 'same-origin'); r.setHeader('Cache-Control', 'no-store')
-    r.setHeader('Content-Security-Policy', "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; form-action 'self'; base-uri 'none'")
+    r.setHeader('Content-Security-Policy', "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://cdn.shopify.com; frame-ancestors 'none'; form-action 'self'; base-uri 'none'")
     if (q.method === 'GET' && file(r, path)) return
     if (path.startsWith('/internal')) return await internal(q, r, path, url)
     if (q.method === 'POST') { limit(); const o = q.headers.origin; if (o && o !== ORIGIN) throw new Http(403, 'Wrong origin') }

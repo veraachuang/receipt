@@ -1,0 +1,18 @@
+{%- comment -%} A product tile, as on the Calame site's collection pages. {%- endcomment -%}
+{%- assign sw = product.metafields.calame.swatches.value -%}
+{%- assign engr = product.metafields.calame.engraving.value -%}
+<article class="tile">
+  <img class="tile__image jewel-tile__image" src="{{ product.featured_image | image_url: width: 800 }}" alt="{{ product.featured_image.alt | escape }}" width="400" height="500" loading="{{ loading | default: 'lazy' }}">
+  <div class="tile__body">
+    <h3 class="tile__name"><a class="tile__link" href="{{ product.url }}">{{ product.title }}</a></h3>
+    <span class="ref">{{ product.metafields.calame.code }}</span>
+    <div class="tile__meta">
+      <span>{% for m in product.options_by_name['Metal'].values %}{{ sw[m].short | default: m }}{% unless forloop.last %} · {% endunless %}{% endfor %}</span>
+      <span class="tile__price">{% if product.price_varies %}from {% endif %}{{ product.price_min | money_without_trailing_zeros }}</span>
+    </div>
+    <div class="tile__meta">
+      <span class="stock stock--in-stock">In stock</span>
+      <span>{% if engr %}Engravable {{ engr.where }}{% else %}Not engraved{% endif %}</span>
+    </div>
+  </div>
+</article>

@@ -1,0 +1,77 @@
+{%- assign v = product.selected_or_first_available_variant -%}
+{%- assign sw = product.metafields.calame.swatches.value -%}
+{%- assign engr = product.metafields.calame.engraving.value -%}
+{%- assign metal = v.option1 -%}
+{%- assign cat = product.type | downcase -%}
+{%- assign service = all_products['engraving'].selected_or_first_available_variant -%}
+<div>
+  <nav class="crumbs wrap" aria-label="Breadcrumb"><ol><li><a href="/">Valangin</a></li><li><a href="/collections/jewelry">Jewelry</a></li><li><a href="/collections/{{ cat }}">{{ product.type }}</a></li><li><span aria-current="page">{{ product.title }}</span></li></ol></nav>
+  <section class="pdp wrap">
+    <div class="pdp__stage"><div class="jewel-stage" data-engraving-stage data-slug="{{ product.handle }}" data-metal="{{ metal | escape }}"><img src="{{ v.featured_image | default: product.featured_image | image_url: width: 1400 }}" alt="{{ product.title | escape }}, {{ metal | escape }}" width="1000" height="1000"></div>
+      {%- if engr -%}
+        <div class="jewel-stage__engraving" id="engraving" data-engraving-preview hidden>
+          <p class="label">Engraving preview · {{ engr.where }}</p>
+          <div data-engraving-svg></div>
+        </div>
+        <script src="{{ 'calame-engraving.js' | asset_url }}" defer></script>
+      {%- endif -%}
+    </div>
+    <div class="pdp__buy">
+      <p class="label"><a href="/collections/{{ cat }}">{{ product.type }}</a> · {{ sw[metal].short | default: metal }}</p>
+      <h1 class="pdp__name">{{ product.title }}</h1>
+      <p class="ref pdp__ref">Ref. {{ v.sku }}</p>
+      <p class="pdp__why">{{ product.metafields.calame.why }}</p>
+      <div class="pdp__price"><span class="num pdp__amount" data-price>{{ v.price | money_without_trailing_zeros }}</span><span class="stock stock--in-stock">In stock</span></div>
+      {%- for option in product.options_with_values -%}
+        <fieldset class="pdp__choice">
+          <legend>{{ option.name }} · <span class="ui">{{ option.selected_value }}</span></legend>
+          <div class="options">
+            {%- for value in option.values -%}
+              <a class="option"{% if value.selected %} aria-current="true"{% endif %} href="{{ value.variant.url | default: product.url }}">
+                {%- if option.name == 'Metal' -%}<span class="swatch" style="background:{{ sw[value].swatch }}" aria-hidden="true"></span><span>{{ sw[value].short | default: value }}<span class="muted"> · {{ value.variant.price | money_without_trailing_zeros }}</span></span>
+                {%- else -%}<span>{{ value }}</span>{%- endif -%}
+              </a>
+            {%- endfor -%}
+          </div>
+        </fieldset>
+      {%- endfor -%}
+      <form id="atc" class="atc" action="/cart/add" method="post" data-engraving-id="{{ service.id }}">
+        <input type="hidden" name="id" value="{{ v.id }}">
+        <input type="hidden" name="quantity" value="1">
+        <div class="atc__options">
+          {%- if engr -%}
+            <fieldset class="jewel-engrave">
+              <label class="check"><input type="checkbox" id="engrave" name="engrave" checked><span>Engrave it {{ engr.where }} ({{ service.price | money_without_trailing_zeros }}, adds 5 business days)</span></label>
+              <div class="field"><label for="engr1">{% if engr.lines == 2 %}First line{% else %}Engraving{% endif %}</label><input id="engr1" class="input" maxlength="{{ engr.charactersPerLine }}" autocomplete="off" name="properties[Engraving]"></div>
+              {%- if engr.lines == 2 -%}<div class="field"><label for="engr2">Second line</label><input id="engr2" class="input" maxlength="{{ engr.charactersPerLine }}" autocomplete="off" name="properties[Engraving line 2]"></div>{%- endif -%}
+              <span class="field__hint">{% if engr.lines == 2 %}Two lines{% else %}One line{% endif %} of up to {{ engr.charactersPerLine }} characters: letters, figures, spaces and . , ’ &amp; -. Engraved pieces can’t be returned.</span>
+            </fieldset>
+          {%- endif -%}
+          <label class="check"><input type="checkbox" name="properties[Gift wrap]" value="Yes"><span>Gift-wrap it (free), with a note</span></label>
+          <label class="sr-only" for="gift-note">Gift note</label>
+          <textarea id="gift-note" name="properties[Gift note]" class="textarea atc__note" maxlength="240" placeholder="A note for the gift card (optional)"></textarea>
+        </div>
+        <button type="submit" class="btn btn--primary btn--block">Add to bag</button>
+        <div aria-live="polite" data-atc-msg></div>
+      </form>
+      <div class="pdp__delivery"><p class="ui">Arrives in two business days{% if engr %}, or seven engraved{% endif %}.</p></div>
+      <div class="pdp__terms small">
+        <p><strong>Returns.</strong> Within 30 days from delivery, unworn. Engraved pieces are made for you and can’t be returned or exchanged.</p>
+        <p><strong>Shipping.</strong> Complimentary insured express in two business days, signature required.</p>
+      </div>
+    </div>
+  </section>
+  <section class="section wrap pdp-story">
+    <div class="section__head"><span class="secnum">01</span><h2>About this piece</h2></div>
+    <div class="cols-3">
+      <div class="prose" style="grid-column:span 2">
+        {%- for p in product.metafields.calame.story.value -%}<p>{{ p }}</p>{%- endfor -%}
+        {%- assign care = product.metafields.calame.care.value | strip -%}{%- if care != blank -%}<p class="small">{{ care }}</p>{%- endif -%}
+      </div>
+      <dl class="sheet__group jewel-details">
+        {%- for d in product.metafields.calame.details.value -%}<div><dt class="label">{{ d[0] }}</dt><dd>{{ d[1] }}</dd></div>{%- endfor -%}
+        <div><dt class="label">Metal</dt><dd>{{ metal }}</dd></div>
+      </dl>
+    </div>
+  </section>
+</div>

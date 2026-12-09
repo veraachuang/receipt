@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en-US" class="display_209aa8a4-module__iUPIQq__variable text_cfea722c-module__QH_CyW__variable sans_b90291cd-module__m_d0Na__variable">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% if template.name == 'index' %}Calame — Engraved jewelry from Valangin, since 1921{% else %}{{ page_title }} — Calame{% endif %}</title>
+    {%- if page_description %}<meta name="description" content="{{ page_description | escape }}">{% endif %}
+    <link rel="canonical" href="{{ canonical_url }}">
+    {{ 'calame.css' | asset_url | stylesheet_tag }}
+    {{ content_for_header }}
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    {%- render 'header' -%}
+    <main id="main" tabindex="-1">{{ content_for_layout }}</main>
+    {%- render 'footer' -%}
+    <script src="{{ 'calame.js' | asset_url }}" defer></script>
+  </body>
+</html>

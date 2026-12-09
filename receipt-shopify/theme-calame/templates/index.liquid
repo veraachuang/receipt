@@ -1,0 +1,34 @@
+{%- assign hero = all_products['initial-disc-necklace'] -%}
+<section class="home-open wrap">
+  <div class="home-open__text">
+    <p class="label">Calame · Valangin, canton of Neuchâtel · since 1921</p>
+    <h1 class="home-open__title"><span>Words you</span> <em>keep.</em></h1>
+    <p class="lede">Rings, necklaces and bracelets made in a family workshop above the Grand-Rue, and engraved by hand before they leave. A name, a date, a place: we cut exactly what you write, and show you how it will read before you order.</p>
+    <p class="home-open__links ui"><a class="arrow" href="/collections/jewelry">The jewelry</a><a class="arrow" href="{{ hero.url }}">Engrave a disc</a></p>
+  </div>
+  <figure class="home-open__watch">
+    <div class="home-open__jewel"><img src="{{ hero.featured_image | image_url: width: 1200 }}" alt="Initial disc necklace in 14k yellow gold" width="1000" height="1000"></div>
+    <figcaption class="home-open__caption"><span class="tile__name">Initial disc necklace</span><span class="small">14k yellow gold, engraved on the face. From {{ hero.price_min | money_without_trailing_zeros }}.</span></figcaption>
+  </figure>
+</section>
+<section class="section wrap" aria-labelledby="h-collections">
+  <div class="section__head"><span class="secnum">01</span><h2 id="h-collections">Three kinds of piece</h2></div>
+  <ol class="index">
+    {%- assign blurbs = 'Signets, bands and solitaires, engraved inside the band or on the face.|Discs, bars and lockets on fine chains, engraved front or back.|Identity bars, cuffs and a line bracelet, sized to the wrist.' | split: '|' -%}
+    {%- assign handles = 'rings,necklaces,bracelets' | split: ',' -%}
+    {%- for h in handles -%}
+      {%- assign c = collections[h] -%}
+      {%- assign lo = 999999999 -%}{%- assign hi = 0 -%}
+      {%- for p in c.products -%}{%- if p.price_min < lo %}{% assign lo = p.price_min %}{% endif -%}{%- if p.price_max > hi %}{% assign hi = p.price_max %}{% endif -%}{%- endfor -%}
+      <li class="index__row"><a class="index__link" href="{{ c.url }}"><span class="index__num num">0{{ forloop.index }}</span><span class="index__name">{{ c.title }}</span><span class="index__char">{{ blurbs[forloop.index0] }}</span><span class="index__meta small">{{ c.products_count }} pieces · {{ lo | money_without_trailing_zeros }} to {{ hi | money_without_trailing_zeros }}</span><span class="index__img" aria-hidden="true"><img src="{{ c.products.first.featured_image | image_url: width: 500 }}" alt="" width="400" height="500"></span></a></li>
+    {%- endfor -%}
+  </ol>
+</section>
+<section class="section wrap" aria-labelledby="h-house">
+  <div class="section__head"><span class="secnum">02</span><h2 id="h-house">The workshop</h2></div>
+  <div class="cols-3">
+    <div><p class="label">Engraving</p><h3 class="h-small">Cut by hand, read back to you</h3><p>Every engraving is cut by hand with a graver, not a laser. You see a preview as you type, and the order confirmation repeats the exact words. Engraved pieces are made for you, so they can’t be returned.</p></div>
+    <div><p class="label">Metals</p><h3 class="h-small">14k gold and sterling silver</h3><p>Yellow, white and rose gold at 14 karat, hard enough for daily wear; sterling silver for the lighter pieces. Every piece is stamped with its metal and the workshop mark.</p></div>
+    <div><p class="label">History</p><h3 class="h-small">A workshop on the Grand-Rue, 1921</h3><p>Marguerite Calame opened a small workshop above the bakery in Valangin. Her first commission was a signet for the baker downstairs. The family still runs the workshop.</p></div>
+  </div>
+</section>
