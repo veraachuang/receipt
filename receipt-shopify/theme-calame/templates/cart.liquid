@@ -1,0 +1,47 @@
+<div class="wrap cart-page">
+  <header class="page-head" style="padding-top:var(--s-7)"><h1>Your bag</h1></header>
+  {%- if cart.item_count == 0 -%}
+    <div class="section"><p class="lede">The bag is empty.</p><p class="ui"><a class="arrow" href="/collections/jewelry">The jewelry</a></p></div>
+  {%- else -%}
+  {%- assign merch = 0 -%}{%- assign opts = 0 -%}
+  <form action="{{ routes.cart_url }}" method="post" class="cart">
+    <section aria-label="Lines">
+      {%- for item in cart.items -%}
+        {%- if item.product.handle == 'engraving' -%}{%- assign opts = opts | plus: item.final_line_price -%}{%- else -%}{%- assign merch = merch | plus: item.final_line_price -%}{%- endif -%}
+        <article class="line line--cart">
+          {%- if item.product.handle == 'engraving' -%}<div class="line__img" aria-hidden="true" style="display:grid;place-items:center;font-family:var(--f-display,serif);font-size:1.75rem;color:var(--ink-2)">Aa</div>
+          {%- else -%}<img class="line__img" src="{{ item.image | image_url: width: 200 }}" alt="" width="88" height="110">{%- endif -%}
+          <div>
+            <h2 class="line__name">{% if item.product.handle == 'engraving' %}Hand engraving{% else %}<a href="{{ item.url }}" style="text-decoration:none">{{ item.product.title }}</a>{% endif %}</h2>
+            <p class="ref">{{ item.sku }}</p>
+            <div class="line__opts">
+              {%- if item.product.handle == 'engraving' %}Cut by hand in Valangin, adds 5 business days{% endif -%}
+              {%- unless item.product.has_only_default_variant %}{{ item.variant.title | replace: ' / ', ' · ' }}{% endunless -%}
+              {%- for p in item.properties -%}{%- assign first = p.first | slice: 0 -%}{%- if p.last != blank and first != '_' -%}<br>{{ p.first }}: “{{ p.last }}”{%- endif -%}{%- endfor -%}
+            </div>
+            <div class="line__actions">
+              <div class="qty"><label for="q-{{ item.key }}" class="sr-only">Quantity</label>
+                <select id="q-{{ item.key }}" name="updates[]" class="select" onchange="this.form.submit()">{% for n in (0..5) %}<option value="{{ n }}"{% if n == item.quantity %} selected{% endif %}>{% if n == 0 %}Remove{% else %}{{ n }}{% endif %}</option>{% endfor %}</select>
+              </div>
+              <a class="linkbtn" href="{{ item.url_to_remove }}">Remove</a>
+            </div>
+          </div>
+          <div class="line__price">{{ item.final_line_price | money_without_trailing_zeros }}</div>
+        </article>
+      {%- endfor -%}
+    </section>
+    <aside class="cart__summary" aria-label="Summary">
+      <div class="totals">
+        <div><span>Merchandise</span><span>{{ merch | money_without_trailing_zeros }}</span></div>
+        {%- if opts > 0 %}<div><span>Options and services</span><span>{{ opts | money_without_trailing_zeros }}</span></div>{% endif -%}
+        {%- for d in cart.cart_level_discount_applications %}<div><span>{{ d.title }}</span><span>−{{ d.total_allocated_amount | money_without_trailing_zeros }}</span></div>{% endfor -%}
+        <div><span>Insured express</span><span>Complimentary</span></div>
+        <div><span>Sales tax</span><span>—</span></div>
+        <div class="totals__grand"><span>Total before tax</span><span>{{ cart.total_price | money_without_trailing_zeros }}</span></div>
+      </div>
+      <p class="small">Complimentary insured express in two business days, signature required.</p>
+      <button type="submit" name="checkout" class="btn btn--primary btn--block">Checkout</button>
+    </aside>
+  </form>
+  {%- endif -%}
+</div>

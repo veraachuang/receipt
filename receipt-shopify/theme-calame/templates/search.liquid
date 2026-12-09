@@ -1,0 +1,6 @@
+<div class="wrap">
+  <header class="page-head" style="padding-top:var(--s-7)"><h1>Search</h1>
+    <form action="{{ routes.search_url }}" class="inline-form"><input class="input" name="q" value="{{ search.terms | escape }}" placeholder="Search the jewelry"><input type="hidden" name="type" value="product"><button class="btn">Search</button></form>
+  </header>
+  {%- if search.performed -%}<div class="tiles section">{%- for product in search.results -%}{%- if product.object_type == 'product' -%}{%- render 'tile', product: product -%}{%- endif -%}{%- else -%}<p class="lede">Nothing found.</p>{%- endfor -%}</div>{%- endif -%}
+</div>

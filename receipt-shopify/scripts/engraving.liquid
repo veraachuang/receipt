@@ -1,0 +1,33 @@
+{%- comment -%}
+  Calame engraving fields, placed above the buy buttons on the product page (custom-liquid block).
+  Shown for products tagged "engravable"; engrave-lines-N and engrave-chars-N set the limits.
+  The inputs join the buy-buttons form, so the text is saved on the order line as a property,
+  and Receipt shows it to the shopper to confirm.
+{%- endcomment -%}
+{%- if product.tags contains 'engravable' -%}
+  {%- assign lines = 1 -%}
+  {%- if product.tags contains 'engrave-lines-2' -%}{%- assign lines = 2 -%}{%- endif -%}
+  {%- assign chars = 20 -%}
+  {%- for t in product.tags -%}
+    {%- if t contains 'engrave-chars-' -%}{%- assign chars = t | remove: 'engrave-chars-' | plus: 0 -%}{%- endif -%}
+  {%- endfor -%}
+  {%- assign form_id = 'BuyButtons-ProductForm-' | append: section.id -%}
+  <fieldset class="calame-engrave">
+    <legend>Engraving <span>included</span></legend>
+    <label for="engr1-{{ section.id }}">Line 1 · up to {{ chars }} characters</label>
+    <input id="engr1-{{ section.id }}" type="text" name="properties[Engraving]" form="{{ form_id }}" maxlength="{{ chars }}" autocomplete="off" required>
+    {%- if lines == 2 -%}
+      <label for="engr2-{{ section.id }}">Line 2 · up to {{ chars }} characters</label>
+      <input id="engr2-{{ section.id }}" type="text" name="properties[Engraving line 2]" form="{{ form_id }}" maxlength="{{ chars }}" autocomplete="off">
+    {%- endif -%}
+    <p>Engraved pieces are made to order and can’t be returned or exchanged.</p>
+  </fieldset>
+  <style>
+    .calame-engrave { border: 1px solid #e4ded2; padding: 16px 18px; margin: 0 0 8px; display: grid; gap: 6px; }
+    .calame-engrave legend { padding: 0 6px; font-weight: 500; letter-spacing: .02em; }
+    .calame-engrave legend span { color: #1e4a4f; font-weight: 400; }
+    .calame-engrave label { font-size: .85em; color: #39362e; }
+    .calame-engrave input { padding: 10px 12px; border: 1px solid #c9c2b3; background: #fff; font: inherit; letter-spacing: .08em; border-radius: 2px; }
+    .calame-engrave p { font-size: .8em; color: #39362e; margin: 4px 0 0; }
+  </style>
+{%- endif -%}
